@@ -1,4 +1,7 @@
 const mongoose = require('mongoose');
+const dns = require("node:dns");
+
+dns.setServers(['8.8.8.8', '8.8.4.4'])
 
 const OPCIONES_CONEXION = {
   // Render puede tardar unos segundos en resolver el clúster de Atlas.
