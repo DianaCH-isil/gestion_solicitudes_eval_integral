@@ -1,20 +1,9 @@
 import Link from "next/link";
 import Navbar from "@/src/components/Navbar";
-import { obtenerPrimeraSolicitud } from "@/src/services/api";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
-  let solicitud = null;
-
-  try {
-    solicitud = await obtenerPrimeraSolicitud();
-  } catch {
-    solicitud = null;
-  }
-
-  const idSolicitud = solicitud?._id || solicitud?.id || solicitud?.codigoRadicado || null;
-
+export default function Home() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Navbar />
@@ -25,7 +14,7 @@ export default async function Home() {
             Plataforma de Gestión de Solicitudes Académicas
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Bienvenido a la plataforma de gestión de solicitudes académicas. 
+            Bienvenido a la plataforma de gestión de solicitudes académicas.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
@@ -52,31 +41,13 @@ export default async function Home() {
               </Link>
             </li>
             <li>
-              {idSolicitud ? (
-                <Link
-                  href={`/solicitudes/${idSolicitud}`}
-                  className="underline underline-offset-4 hover:text-slate-900"
-                >
-                  Detalle dinámico de solicitud (/solicitudes/[id])
-                </Link>
-              ) : (
-                <span
-                  aria-disabled="true"
-                  className="cursor-not-allowed text-slate-400 underline underline-offset-4"
-                >
-                  Detalle dinámico de solicitud (/solicitudes/[id]) (Aún no hay datos)
-                </span>
-              )}
-            </li>
-            <li>
               <Link
                 href="/login"
                 className="underline underline-offset-4 hover:text-slate-900"
               >
-                Autenticación y sesión JWT (/login)
+                Autenticación y sesión (/login)
               </Link>
             </li>
-            
           </ul>
         </section>
       </main>
