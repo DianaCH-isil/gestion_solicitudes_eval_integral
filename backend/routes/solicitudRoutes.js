@@ -10,26 +10,24 @@ const {
   eliminarSolicitud
 } = require('../controllers/solicitudController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarCsrf } = require('../middlewares/csrf');
 
 router.get('/', verificarToken, verificarRol('administrador', 'personal'), listarSolicitudes);
 router.get('/mias', verificarToken, obtenerMisSolicitudes);
-router.get('/:id', obtenerSolicitud);
+router.get('/:id', verificarToken, obtenerSolicitud);
 
 router.post(
   '/',
   verificarToken,
+  verificarRol('estudiante'),
+  verificarCsrf,
   [
     body('tipoTramite').isString().trim().notEmpty().withMessage('tipoTramite es obligatorio'),
     body('justificacion')
       .isString()
       .trim()
       .isLength({ min: 5 })
-      .withMessage('La justificación debe tener al menos 5 caracteres'),
-    body('estudianteCodigo')
-      .isString()
-      .trim()
-      .notEmpty()
-      .withMessage('estudianteCodigo es obligatorio')
+      .withMessage('La justificación debe tener al menos 5 caracteres')
   ],
   crearSolicitud
 );
@@ -38,6 +36,7 @@ router.patch(
   '/:id/estado',
   verificarToken,
   verificarRol('administrador', 'personal'),
+  verificarCsrf,
   [
     body('estado')
       .isIn(['Aprobada', 'En Revisión', 'Pendiente', 'Rechazada'])
@@ -50,6 +49,7 @@ router.delete(
   '/:id',
   verificarToken,
   verificarRol('administrador'),
+  verificarCsrf,
   eliminarSolicitud
 );
 

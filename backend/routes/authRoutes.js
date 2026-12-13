@@ -1,8 +1,9 @@
 const express = require('express');
 const { body } = require('express-validator');
 const router = express.Router();
-const { registrar, login, perfil } = require('../controllers/authController');
+const { registrar, login, logout, perfil } = require('../controllers/authController');
 const { verificarToken } = require('../middlewares/auth');
+const { verificarCsrf } = require('../middlewares/csrf');
 
 router.post(
   '/register',
@@ -15,8 +16,8 @@ router.post(
       .withMessage('La contraseña debe tener al menos 3 caracteres'),
     body('rol')
       .optional()
-      .isIn(['estudiante', 'administrador', 'personal'])
-      .withMessage('Rol no permitido')
+      .equals('estudiante')
+      .withMessage('El registro público solo permite el rol estudiante')
   ],
   registrar
 );
@@ -29,6 +30,8 @@ router.post(
   ],
   login
 );
+
+router.post('/logout', verificarCsrf, logout);
 
 router.get('/me', verificarToken, perfil);
 

@@ -8,8 +8,10 @@ const {
   eliminarUsuario
 } = require('../controllers/usuarioController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarCsrf } = require('../middlewares/csrf');
 
 router.use(verificarToken, verificarRol('administrador'));
+router.use(verificarCsrf);
 
 router.get('/', listarUsuarios);
 router.get('/:id', obtenerUsuario);

@@ -4,13 +4,12 @@ const Usuario = require('../models/usuario');
 
 async function verificarToken(req, res, next) {
   try {
-    const authHeader = req.headers.authorization || '';
-    const [scheme, token] = authHeader.split(' ');
+    const token = req.cookies?.token;
 
-    if (scheme !== 'Bearer' || !token) {
+    if (!token) {
       return res.status(401).json({
         error: 'No autorizado',
-        mensaje: 'Debe enviar un token JWT en el header Authorization: Bearer <token>'
+        mensaje: 'Debe iniciar sesión para acceder a este recurso'
       });
     }
 
