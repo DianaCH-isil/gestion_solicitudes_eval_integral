@@ -5,13 +5,14 @@
 
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 const Usuario = require('../models/usuario');
 const Estudiante = require('../models/estudiante');
 const Solicitud = require('../models/solicitud');
 
 const PASSWORD_SEED = process.env.SEED_PASSWORD;
+const LONGITUD_MINIMA_PASSWORD = 8;
 
 /** Usuarios a crear */
 const USUARIOS_SEED = [
@@ -131,8 +132,26 @@ const SOLICITUDES_SEED = [
  * antes de insertar (útil para reiniciar el ambiente).
  */
 async function sembrar({ forzar = false } = {}) {
-  if (process.env.SEED_DB !== 'true') return;
-  if (!PASSWORD_SEED) throw new Error('SEED_PASSWORD no está definido');
+  if (process.env.SEED_DB !== 'true') {
+    console.log('Seed omitido: SEED_DB no es "true".');
+    return;
+  }
+
+  if (!PASSWORD_SEED) {
+    throw new Error('SEED_DB=true pero SEED_PASSWORD no está definido');
+  }
+
+  if (PASSWORD_SEED.length < LONGITUD_MINIMA_PASSWORD) {
+    throw new Error(
+      `SEED_PASSWORD debe tener al menos ${LONGITUD_MINIMA_PASSWORD} caracteres`
+    );
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    console.warn(
+      '⚠️  Seed ejecutándose en producción. Se recomienda SEED_DB=false después de la primera carga.'
+    );
+  }
 
   if (forzar) {
     console.log('🧹 Limpiando colecciones existentes...');
