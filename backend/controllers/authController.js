@@ -1,6 +1,18 @@
 const jwt = require('jsonwebtoken');
 const { validationResult } = require('express-validator');
 const Usuario = require('../models/usuario');
+const { generarTokenCsrf } = require('../middlewares/csrf');
+
+const DURACION_SESION_MS = 2 * 60 * 60 * 1000;
+
+const opcionesCookie = {
+  secure: true,
+  sameSite: 'lax',
+  path: '/'
+};
+
+const opcionesCookieToken = { ...opcionesCookie, httpOnly: true };
+const opcionesCookieCsrf = { ...opcionesCookie, httpOnly: false };
 
 
 function generarToken(usuario) {
@@ -22,7 +34,7 @@ exports.registrar = async (req, res) => {
   }
 
   try {
-    const { nombre, correo, password, rol } = req.body;
+    const { nombre, correo, password } = req.body;
 
     const existente = await Usuario.findOne({ correo: correo.toLowerCase() });
     if (existente) {
@@ -32,15 +44,12 @@ exports.registrar = async (req, res) => {
       });
     }
 
-    const nuevoUsuario = new Usuario({ nombre, correo, password, rol });
+    const nuevoUsuario = new Usuario({ nombre, correo, password, rol: 'estudiante' });
     await nuevoUsuario.save(); // el pre-save hashea la contraseña
-
-    const token = generarToken(nuevoUsuario);
 
     return res.status(201).json({
       mensaje: 'Usuario registrado correctamente',
-      usuario: nuevoUsuario.toJSON(),
-      token
+      usuario: nuevoUsuario.toJSON()
     });
   } catch (error) {
     return res.status(500).json({ error: 'Error al registrar', mensaje: error.message });
@@ -75,14 +84,22 @@ exports.login = async (req, res) => {
 
     const token = generarToken(usuario);
 
+    res.cookie('token', token, { ...opcionesCookieToken, maxAge: DURACION_SESION_MS });
+    res.cookie('csrfToken', generarTokenCsrf(), { ...opcionesCookieCsrf, maxAge: DURACION_SESION_MS });
+
     return res.status(200).json({
       mensaje: 'Inicio de sesión exitoso',
-      usuario: usuario.toJSON(),
-      token
+      usuario: usuario.toJSON()
     });
   } catch (error) {
     return res.status(500).json({ error: 'Error al iniciar sesión', mensaje: error.message });
   }
+};
+
+exports.logout = (_req, res) => {
+  res.clearCookie('token', opcionesCookieToken);
+  res.clearCookie('csrfToken', opcionesCookieCsrf);
+  return res.status(200).json({ mensaje: 'Sesión cerrada correctamente' });
 };
 
 exports.perfil = async (req, res) => {

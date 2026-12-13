@@ -114,6 +114,18 @@ exports.obtenerSolicitud = async (req, res) => {
     if (!solicitud) {
       return res.status(404).json({ error: 'No encontrado', mensaje: `No existe la solicitud '${id}'` });
     }
+
+    if (req.usuario.rol === 'estudiante') {
+      const estudiante = await Estudiante.findOne({ usuarioId: req.usuario._id });
+      const esPropia = estudiante && solicitud.estudianteId?._id.equals(estudiante._id);
+      if (!esPropia) {
+        return res.status(403).json({
+          error: 'Acceso denegado',
+          mensaje: 'Solo puede consultar sus propias solicitudes'
+        });
+      }
+    }
+
     return res.status(200).json(serializarSolicitud(solicitud));
   } catch (error) {
     return res.status(400).json({ error: 'Error al obtener solicitud', mensaje: error.message });
@@ -133,7 +145,6 @@ exports.crearSolicitud = async (req, res) => {
     const {
       tipoTramite,
       descripcionDetalle,
-      estudianteCodigo,
       justificacion,
       aceptaTerminos
     } = req.body;
@@ -145,19 +156,11 @@ exports.crearSolicitud = async (req, res) => {
       });
     }
 
-    if (!estudianteCodigo) {
-      return res.status(400).json({
-        error: 'Datos incompletos',
-        mensaje: 'estudianteCodigo es obligatorio.'
-      });
-    }
-
-    const codigoLimpio = String(estudianteCodigo).trim().toUpperCase();
-    const estudiante = await Estudiante.findOne({ codigo: codigoLimpio });
+    const estudiante = await Estudiante.findOne({ usuarioId: req.usuario._id });
     if (!estudiante) {
-      return res.status(404).json({
-        error: 'Estudiante no encontrado',
-        mensaje: `No existe un estudiante con código ${codigoLimpio}`
+      return res.status(403).json({
+        error: 'Acceso denegado',
+        mensaje: 'Su usuario no tiene una ficha de estudiante asociada'
       });
     }
 

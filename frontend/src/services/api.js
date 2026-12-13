@@ -11,8 +11,6 @@ import {
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
-export const TOKEN_STORAGE_KEY = 'isil_jwt_token';
-
 export const DEFAULT_TIMEOUT_MS = 10000;
 
 const MAX_LOG_ENTRIES = 60;
@@ -32,43 +30,24 @@ function registerLog(entry) {
   if (requestLog.length > MAX_LOG_ENTRIES) requestLog.shift();
 }
 
-let tokenEnMemoria = null;
+const METODOS_CON_CSRF = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
-export function getToken() {
-  if (typeof window === 'undefined') return null;
-  if (tokenEnMemoria) return tokenEnMemoria;
-  const tokenGuardado = window.localStorage.getItem(TOKEN_STORAGE_KEY);
-  if (!tokenGuardado) return null;
-  tokenEnMemoria = tokenGuardado;
-  return tokenGuardado;
-}
-
-export function setToken(token) {
-  if (typeof window === 'undefined' || !token) return;
-  tokenEnMemoria = token;
-  window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
-}
-
-export function clearToken() {
-  if (typeof window === 'undefined') return;
-  tokenEnMemoria = null;
-  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-}
-
-export function hasToken() {
-  return Boolean(getToken());
+export function getCsrfToken() {
+  if (typeof document === 'undefined') return null;
+  const cookie = document.cookie
+    .split('; ')
+    .find((parte) => parte.startsWith('csrfToken='));
+  return cookie ? decodeURIComponent(cookie.split('=')[1]) : null;
 }
 
 export async function apiRequest(endpoint, options = {}) {
   const {
     method = 'GET',
     body,
-    auth = true,
     timeout = DEFAULT_TIMEOUT_MS,
     headers = {},
     baseUrl = API_BASE_URL,
     validate,
-    token,
   } = options;
 
   const url = `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
@@ -82,9 +61,9 @@ export async function apiRequest(endpoint, options = {}) {
     payload = JSON.stringify(body);
   }
 
-  if (auth) {
-    const tokenSesion = token || getToken();
-    if (tokenSesion) requestHeaders.Authorization = `Bearer ${tokenSesion}`;
+  if (METODOS_CON_CSRF.includes(method.toUpperCase())) {
+    const csrfToken = getCsrfToken();
+    if (csrfToken) requestHeaders['X-CSRF-Token'] = csrfToken;
   }
 
   const controller = new AbortController();
@@ -98,6 +77,7 @@ export async function apiRequest(endpoint, options = {}) {
       method,
       headers: requestHeaders,
       body: payload,
+      credentials: 'include',
       signal: controller.signal,
     });
 
@@ -198,7 +178,6 @@ function assertArray(data, nombre) {
 
 export function healthCheck() {
   return apiRequest('/api/health', {
-    auth: false,
     validate: (data) => {
       if (!data || data.estado !== 'OK') {
         throw new Error('El backend respondió pero no reporta estado OK.');
@@ -207,26 +186,26 @@ export function healthCheck() {
   });
 }
 
-export async function login(correo, password) {
-  const data = await apiRequest('/api/auth/login', {
+export function login(correo, password) {
+  return apiRequest('/api/auth/login', {
     method: 'POST',
     body: { correo, password },
-    auth: false,
     validate: (response) => {
-      if (!response?.token) {
-        throw new Error('La API no devolvió un token JWT válido.');
+      if (!response?.usuario) {
+        throw new Error('La API no devolvió los datos del usuario.');
       }
     },
   });
-  setToken(data.token);
-  return data;
+}
+
+export function logout() {
+  return apiRequest('/api/auth/logout', { method: 'POST' });
 }
 
 export function register(payload) {
   return apiRequest('/api/auth/register', {
     method: 'POST',
     body: payload,
-    auth: false,
   });
 }
 
@@ -345,6 +324,7 @@ export function getErrorDetails(error) {
 export const api = {
   healthCheck,
   login,
+  logout,
   register,
   getPerfil,
   listarSolicitudes,

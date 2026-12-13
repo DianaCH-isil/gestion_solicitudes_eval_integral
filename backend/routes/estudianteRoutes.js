@@ -8,8 +8,10 @@ const {
   eliminarEstudiante
 } = require('../controllers/estudianteController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarCsrf } = require('../middlewares/csrf');
 
 router.use(verificarToken, verificarRol('administrador'));
+router.use(verificarCsrf);
 
 router.get('/', listarEstudiantes);
 router.get('/:codigo', obtenerEstudiantePorCodigo);
