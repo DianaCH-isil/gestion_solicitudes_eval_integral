@@ -32,12 +32,56 @@ function registerLog(entry) {
 
 const METODOS_CON_CSRF = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
+const CLAVE_CSRF = 'csrfToken';
+
+// El backend vive en otro dominio (Render) y el frontend en otro (Vercel):
+// document.cookie no puede leer la cookie csrfToken. Por eso el token se
+// recibe en el cuerpo del login y se guarda en memoria + sessionStorage.
+let csrfTokenEnMemoria = null;
+
+function leerSesion() {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(CLAVE_CSRF);
+  } catch {
+    return null;
+  }
+}
+
+export function setCsrfToken(token) {
+  csrfTokenEnMemoria = token || null;
+
+  if (typeof window === 'undefined') return;
+  try {
+    if (csrfTokenEnMemoria) {
+      window.sessionStorage.setItem(CLAVE_CSRF, csrfTokenEnMemoria);
+    } else {
+      window.sessionStorage.removeItem(CLAVE_CSRF);
+    }
+  } catch {
+    // sessionStorage puede estar bloqueado (modo privado); basta la memoria.
+  }
+}
+
 export function getCsrfToken() {
-  if (typeof document === 'undefined') return null;
-  const cookie = document.cookie
-    .split('; ')
-    .find((parte) => parte.startsWith('csrfToken='));
-  return cookie ? decodeURIComponent(cookie.split('=')[1]) : null;
+  if (csrfTokenEnMemoria) return csrfTokenEnMemoria;
+
+  csrfTokenEnMemoria = leerSesion();
+  return csrfTokenEnMemoria;
+}
+
+export function clearCsrfToken() {
+  setCsrfToken(null);
+}
+
+// Tras una recarga o en una pestaña nueva se pierde el sessionStorage, pero la
+// cookie sigue en el navegador: se pide el token al backend una sola vez.
+export async function asegurarCsrfToken() {
+  if (getCsrfToken()) return getCsrfToken();
+
+  const data = await apiRequest('/api/auth/csrf');
+  setCsrfToken(data?.csrfToken);
+  return getCsrfToken();
 }
 
 export async function apiRequest(endpoint, options = {}) {
@@ -186,8 +230,8 @@ export function healthCheck() {
   });
 }
 
-export function login(correo, password) {
-  return apiRequest('/api/auth/login', {
+export async function login(correo, password) {
+  const data = await apiRequest('/api/auth/login', {
     method: 'POST',
     body: { correo, password },
     validate: (response) => {
@@ -196,10 +240,22 @@ export function login(correo, password) {
       }
     },
   });
+
+  // El backend entrega el token CSRF en el cuerpo porque la cookie pertenece a
+  // su dominio y el navegador no la expone a este origen.
+  setCsrfToken(data?.csrfToken);
+  return data;
 }
 
-export function logout() {
-  return apiRequest('/api/auth/logout', { method: 'POST' });
+export async function logout() {
+  try {
+    // Si el usuario viene de una pestaña nueva, el token aún no está en
+    // memoria: se recupera antes de enviar el POST (que exige CSRF).
+    await asegurarCsrfToken().catch(() => null);
+    return await apiRequest('/api/auth/logout', { method: 'POST' });
+  } finally {
+    clearCsrfToken();
+  }
 }
 
 export function register(payload) {

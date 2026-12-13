@@ -3,7 +3,7 @@
 // Integrante 2 - Autenticación y Sesiones JWT
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getPerfil, login, logout } from "@/src/services/api";
+import { asegurarCsrfToken, getPerfil, login, logout } from "@/src/services/api";
 
 
 export const AuthContext = createContext({
@@ -29,6 +29,9 @@ export function AuthProvider({ children }) {
       try {
         const data = await getPerfil();
         setUsuario(data.usuario);
+        // Hay sesión activa: recuperar el token CSRF si el sessionStorage se
+        // perdió (recarga o pestaña nueva) para que los POST/PATCH/DELETE pasen.
+        await asegurarCsrfToken().catch(() => null);
       } catch {
         setUsuario(null);
       } finally {

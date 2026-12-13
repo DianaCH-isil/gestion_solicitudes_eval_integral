@@ -5,9 +5,17 @@ const { generarTokenCsrf } = require('../middlewares/csrf');
 
 const DURACION_SESION_MS = 2 * 60 * 60 * 1000;
 
+// En producción el frontend (Vercel) y el backend (Render) viven en dominios
+// distintos, así que las cookies deben viajar en peticiones cross-site:
+// SameSite=None + Secure. En localhost ambos son el mismo sitio y se mantiene
+// Lax. Render define RENDER=true automáticamente; se usa como respaldo por si
+// NODE_ENV no está configurado en el panel.
+const esProduccion =
+  process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+
 const opcionesCookie = {
-  secure: true,
-  sameSite: 'lax',
+  secure: esProduccion,
+  sameSite: esProduccion ? 'none' : 'lax',
   path: '/'
 };
 
@@ -83,13 +91,18 @@ exports.login = async (req, res) => {
     }
 
     const token = generarToken(usuario);
+    const csrfToken = generarTokenCsrf();
 
     res.cookie('token', token, { ...opcionesCookieToken, maxAge: DURACION_SESION_MS });
-    res.cookie('csrfToken', generarTokenCsrf(), { ...opcionesCookieCsrf, maxAge: DURACION_SESION_MS });
+    res.cookie('csrfToken', csrfToken, { ...opcionesCookieCsrf, maxAge: DURACION_SESION_MS });
 
+    // El frontend está en otro dominio y no puede leer la cookie csrfToken con
+    // document.cookie: por eso el token también viaja en el cuerpo. La cookie
+    // sigue siendo la fuente de verdad que valida el middleware CSRF.
     return res.status(200).json({
       mensaje: 'Inicio de sesión exitoso',
-      usuario: usuario.toJSON()
+      usuario: usuario.toJSON(),
+      csrfToken
     });
   } catch (error) {
     return res.status(500).json({ error: 'Error al iniciar sesión', mensaje: error.message });
@@ -104,4 +117,11 @@ exports.logout = (_req, res) => {
 
 exports.perfil = async (req, res) => {
   return res.status(200).json({ usuario: req.usuario.toJSON() });
+};
+
+// Rehidrata el token CSRF en el frontend cuando se pierde el sessionStorage
+// (pestaña nueva, recarga o reinicio del navegador). No genera tokens: si no
+// hay sesión activa simplemente devuelve null.
+exports.csrf = (req, res) => {
+  return res.status(200).json({ csrfToken: req.cookies?.csrfToken || null });
 };

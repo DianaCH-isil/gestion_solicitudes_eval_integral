@@ -1,7 +1,7 @@
 const express = require('express');
 const { body } = require('express-validator');
 const router = express.Router();
-const { registrar, login, logout, perfil } = require('../controllers/authController');
+const { registrar, login, logout, perfil, csrf } = require('../controllers/authController');
 const { verificarToken } = require('../middlewares/auth');
 const { verificarCsrf } = require('../middlewares/csrf');
 
@@ -32,6 +32,10 @@ router.post(
 );
 
 router.post('/logout', verificarCsrf, logout);
+
+// GET: método seguro, no requiere CSRF. Devuelve el token de la cookie para
+// que el SPA pueda rehidratarlo tras una recarga.
+router.get('/csrf', csrf);
 
 router.get('/me', verificarToken, perfil);
 

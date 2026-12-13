@@ -32,6 +32,20 @@ export default function SolicitudesClient({
   const [detalleCargando, setDetalleCargando] = useState(false);
 
   const iniciarSesionDemo = useCallback(async () => {
+    if (!DEMO_PASSWORD) {
+      // Evita el 400 VALIDATION_ERROR ("password: La contraseña es
+      // obligatoria") cuando falta NEXT_PUBLIC_DEMO_PASSWORD.
+      setError({
+        status: 401,
+        tipo: "AUTH_ERROR",
+        mensaje:
+          "No hay una sesión activa. Inicia sesión en /login o define NEXT_PUBLIC_DEMO_PASSWORD.",
+        detalles: null,
+      });
+      setSolicitudes([]);
+      return;
+    }
+
     setCargando(true);
     setError(null);
     try {
