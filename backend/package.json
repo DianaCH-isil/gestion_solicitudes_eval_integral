@@ -1,16 +1,23 @@
 {
-  "name": "pa2_backend_gestion_usuarios_solicitudes",
+  "name": "gestion-solicitudes-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "API REST de Gestión de Solicitudes Académicas ISIL (Express + MongoDB Atlas)",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node seed/seedData.js",
+    "seed:force": "node seed/seedData.js --force",
+    "check": "node --check server.js && node --check controllers/solicitudController.js && node --check utils/radicado.js",
+    "test": "npm run check"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",

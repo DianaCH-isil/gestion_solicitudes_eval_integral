@@ -2,10 +2,13 @@ const mongoose = require('mongoose');
 const { validationResult } = require('express-validator');
 const Solicitud = require('../models/solicitud');
 const Estudiante = require('../models/estudiante');
+const { generarProximoRadicado, esErrorDuplicado } = require('../utils/radicado');
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 const ESTADOS_VALIDOS = ['Aprobada', 'En Revisión', 'Pendiente', 'Rechazada'];
+
+const MAX_INTENTOS_RADICADO = 5;
 
 // Formatea la fecha actual como ej. "21 Sep 2026" 
 function obtenerFechaActualFormateada() {
@@ -14,15 +17,6 @@ function obtenerFechaActualFormateada() {
   const mes = MESES[ahora.getMonth()];
   const anio = ahora.getFullYear();
   return `${dia} ${mes} ${anio}`;
-}
-
-// Genera el siguiente código correlativo "SOL-YYYY-NNN" 
-
-async function generarProximoRadicado() {
-  const anio = new Date().getFullYear();
-  const total = await Solicitud.countDocuments();
-  const numero = String(total + 1).padStart(3, '0');
-  return `SOL-${anio}-${numero}`;
 }
 
 
@@ -167,18 +161,41 @@ exports.crearSolicitud = async (req, res) => {
       });
     }
 
-    const nueva = new Solicitud({
-      codigoRadicado: await generarProximoRadicado(),
+    const datosBase = {
       tipoTramite,
       descripcionDetalle: descripcionDetalle || 'Trámite en gestión académica',
       fechaRadicacion: obtenerFechaActualFormateada(),
       estado: 'Pendiente',
       estudianteId: estudiante._id,
       justificacion
-    });
+    };
 
-    await nueva.save();
-    const creada = await Solicitud.findById(nueva._id).populate('estudianteId');
+    // El índice único de codigoRadicado protege ante peticiones simultáneas:
+    // si otro proceso tomó el mismo número, se reintenta con el siguiente.
+    let creada = null;
+    let ultimoError = null;
+
+    for (let intento = 1; intento <= MAX_INTENTOS_RADICADO; intento += 1) {
+      try {
+        const nueva = new Solicitud({
+          ...datosBase,
+          codigoRadicado: await generarProximoRadicado()
+        });
+        await nueva.save();
+        creada = await Solicitud.findById(nueva._id).populate('estudianteId');
+        break;
+      } catch (error) {
+        ultimoError = error;
+        if (!esErrorDuplicado(error) || intento === MAX_INTENTOS_RADICADO) {
+          throw error;
+        }
+      }
+    }
+
+    if (!creada) {
+      throw ultimoError || new Error('No se pudo generar el código de radicado');
+    }
+
     return res.status(201).json(serializarSolicitud(creada));
   } catch (error) {
     return res.status(500).json({ error: 'Error al crear solicitud', mensaje: error.message });
