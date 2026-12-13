@@ -3,14 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   listarSolicitudes,
-  login,
   obtenerSolicitud,
 } from "@/src/services/api";
 import { handleError } from "@/src/utils/errorHandler";
+import { logger } from "@/src/utils/logger";
 import Navbar from "@/src/components/Navbar";
-
-const DEMO_CORREO = process.env.NEXT_PUBLIC_DEMO_CORREO || "admin@isil.pe";
-const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "";
 
 const ESTILO_ESTADO = {
   Aprobada: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -31,39 +28,6 @@ export default function SolicitudesClient({
   const [detalle, setDetalle] = useState(null);
   const [detalleCargando, setDetalleCargando] = useState(false);
 
-  const iniciarSesionDemo = useCallback(async () => {
-    if (!DEMO_PASSWORD) {
-      // Evita el 400 VALIDATION_ERROR ("password: La contraseña es
-      // obligatoria") cuando falta NEXT_PUBLIC_DEMO_PASSWORD.
-      setError({
-        status: 401,
-        tipo: "AUTH_ERROR",
-        mensaje:
-          "No hay una sesión activa. Inicia sesión en /login o define NEXT_PUBLIC_DEMO_PASSWORD.",
-        detalles: null,
-      });
-      setSolicitudes([]);
-      return;
-    }
-
-    setCargando(true);
-    setError(null);
-    try {
-      await login(DEMO_CORREO, DEMO_PASSWORD);
-      const data = await listarSolicitudes();
-      setSolicitudes(data);
-    } catch (err) {
-      const info = handleError(err, {
-        endpoint: "/api/auth/login",
-        method: "POST",
-      });
-      setError(info);
-      setSolicitudes([]);
-    } finally {
-      setCargando(false);
-    }
-  }, []);
-
   const cargarSolicitudes = useCallback(async () => {
     setCargando(true);
     setError(null);
@@ -75,22 +39,22 @@ export default function SolicitudesClient({
         endpoint: "/api/solicitudes",
         method: "GET",
       });
-      if (info.status === 401) {
-        await iniciarSesionDemo();
-        return;
-      }
+      logger.warn("No se pudieron cargar las solicitudes", {
+        status: info.status,
+        tipo: info.tipo,
+      });
       setError(info);
       setSolicitudes([]);
     } finally {
       setCargando(false);
     }
-  }, [iniciarSesionDemo]);
+  }, []);
 
   useEffect(() => {
-  if (errorInicial) {
-    cargarSolicitudes();
-  }
-}, [errorInicial, cargarSolicitudes]);
+    if (errorInicial) {
+      cargarSolicitudes();
+    }
+  }, [errorInicial, cargarSolicitudes]);
 
   const buscar = async () => {
     setBusqueda(termino);
@@ -98,29 +62,33 @@ export default function SolicitudesClient({
   };
 
   const verDetalle = async (solicitud) => {
-  const solicitudId = solicitud._id || solicitud.id;
+    const solicitudId = solicitud._id || solicitud.id;
 
-  if (detalle && (detalle._id || detalle.id) === solicitudId) {
-    setDetalle(null);
-    return;
-  }
+    if (detalle && (detalle._id || detalle.id) === solicitudId) {
+      setDetalle(null);
+      return;
+    }
 
-  setDetalleCargando(true);
-  setError(null);
+    setDetalleCargando(true);
+    setError(null);
 
-  try {
-    const data = await obtenerSolicitud(solicitudId);
-    setDetalle(data);
-  } catch (err) {
-    const info = handleError(err, {
-      endpoint: `/api/solicitudes/${solicitudId}`,
-      method: "GET",
-    });
-    setError(info);
-  } finally {
-    setDetalleCargando(false);
-  }
-};
+    try {
+      const data = await obtenerSolicitud(solicitudId);
+      setDetalle(data);
+    } catch (err) {
+      const info = handleError(err, {
+        endpoint: `/api/solicitudes/${solicitudId}`,
+        method: "GET",
+      });
+      logger.warn("No se pudo obtener el detalle de la solicitud", {
+        solicitudId,
+        status: info.status,
+      });
+      setError(info);
+    } finally {
+      setDetalleCargando(false);
+    }
+  };
 
   const filtradas = useMemo(() => {
     const term = busqueda.trim().toLowerCase();
