@@ -4,6 +4,7 @@ const router = express.Router();
 const { registrar, login, logout, perfil, csrf } = require('../controllers/authController');
 const { verificarToken } = require('../middlewares/auth');
 const { verificarCsrf } = require('../middlewares/csrf');
+const { limitarLogin } = require('../middlewares/rateLimit');
 
 router.post(
   '/register',
@@ -24,6 +25,7 @@ router.post(
 
 router.post(
   '/login',
+  limitarLogin,
   [
     body('correo').isEmail().withMessage('Debe ser un correo válido'),
     body('password').isString().notEmpty().withMessage('La contraseña es obligatoria')

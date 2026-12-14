@@ -1,3 +1,4 @@
+const { responderError } = require('../utils/errores');
 const Usuario = require('../models/usuario');
 const Estudiante = require('../models/estudiante');
 const Solicitud = require('../models/solicitud');
@@ -10,7 +11,7 @@ exports.listarUsuarios = async (_req, res) => {
     const usuarios = await Usuario.find().sort({ createdAt: -1 });
     return res.status(200).json(usuarios.map((u) => u.toJSON()));
   } catch (error) {
-    return res.status(500).json({ error: 'Error al listar usuarios', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al listar usuarios');
   }
 };
 
@@ -25,7 +26,7 @@ exports.obtenerUsuario = async (req, res) => {
     }
     return res.status(200).json(usuario.toJSON());
   } catch (error) {
-    return res.status(400).json({ error: 'Error al obtener usuario', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al obtener usuario');
   }
 };
 
@@ -34,10 +35,11 @@ exports.obtenerUsuario = async (req, res) => {
  */
 exports.crearUsuario = async (req, res) => {
   try {
-    const nuevoUsuario = await Usuario.create(req.body);
+    const { nombre, correo, password, rol } = req.body;
+    const nuevoUsuario = await Usuario.create({ nombre, correo, password, rol });
     return res.status(201).json(nuevoUsuario.toJSON());
   } catch (error) {
-    return res.status(400).json({ error: 'Error al crear usuario', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al crear usuario');
   }
 };
 
@@ -98,7 +100,7 @@ exports.modificarUsuario = async (req, res) => {
 
     return res.status(200).json(usuario.toJSON());
   } catch (error) {
-    return res.status(400).json({ error: 'Error al actualizar usuario', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al actualizar usuario');
   }
 };
 
@@ -122,6 +124,6 @@ exports.eliminarUsuario = async (req, res) => {
 
     return res.status(200).json({ mensaje: 'Usuario eliminado', id: usuario._id });
   } catch (error) {
-    return res.status(400).json({ error: 'Error al eliminar usuario', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al eliminar usuario');
   }
 };

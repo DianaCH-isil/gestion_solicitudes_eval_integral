@@ -28,8 +28,7 @@ async function verificarToken(req, res, next) {
   } catch (error) {
     return res.status(401).json({
       error: 'No autorizado',
-      mensaje: 'Token inválido o expirado',
-      detalle: error.message
+      mensaje: 'Token inválido o expirado'
     });
   }
 }

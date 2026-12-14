@@ -1,3 +1,4 @@
+const { responderError } = require('../utils/errores');
 const mongoose = require('mongoose');
 const { validationResult } = require('express-validator');
 const Solicitud = require('../models/solicitud');
@@ -59,10 +60,7 @@ exports.obtenerMisSolicitudes = async (req, res) => {
 
     return res.status(200).json(solicitudes.map(serializarSolicitud));
   } catch (error) {
-    return res.status(500).json({
-      error: 'Error al obtener mis solicitudes',
-      mensaje: error.message
-    });
+    return responderError(res, error, 500, 'Error al obtener mis solicitudes');
   }
 };
 
@@ -92,7 +90,7 @@ exports.listarSolicitudes = async (req, res) => {
 
     return res.status(200).json(solicitudes.map(serializarSolicitud));
   } catch (error) {
-    return res.status(500).json({ error: 'Error al listar solicitudes', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al listar solicitudes');
   }
 };
 
@@ -128,7 +126,7 @@ exports.obtenerSolicitud = async (req, res) => {
 
     return res.status(200).json(serializarSolicitud(solicitud));
   } catch (error) {
-    return res.status(400).json({ error: 'Error al obtener solicitud', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al obtener solicitud');
   }
 };
 
@@ -201,7 +199,7 @@ exports.crearSolicitud = async (req, res) => {
 
     return res.status(201).json(serializarSolicitud(creada));
   } catch (error) {
-    return res.status(500).json({ error: 'Error al crear solicitud', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al crear solicitud');
   }
 };
 
@@ -242,7 +240,7 @@ exports.actualizarEstado = async (req, res) => {
     const actualizada = await Solicitud.findById(solicitud._id).populate('estudianteId');
     return res.status(200).json(serializarSolicitud(actualizada));
   } catch (error) {
-    return res.status(500).json({ error: 'Error al actualizar estado', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al actualizar estado');
   }
 };
 
@@ -262,7 +260,7 @@ exports.eliminarSolicitud = async (req, res) => {
     }
     return res.status(200).json({ mensaje: 'Solicitud eliminada', id: eliminada._id });
   } catch (error) {
-    return res.status(500).json({ error: 'Error al eliminar solicitud', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al eliminar solicitud');
   }
 };
 
@@ -286,6 +284,6 @@ exports.obtenerMetricas = async (_req, res) => {
     );
     return res.status(200).json(metricas);
   } catch (error) {
-    return res.status(500).json({ error: 'Error al obtener métricas', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al obtener métricas');
   }
 };

@@ -1,3 +1,4 @@
+const { responderError } = require('../utils/errores');
 const Estudiante = require('../models/estudiante');
 const Usuario = require('../models/usuario');
 const Solicitud = require('../models/solicitud');
@@ -10,7 +11,7 @@ exports.listarEstudiantes = async (_req, res) => {
     const estudiantes = await Estudiante.find().sort({ createdAt: -1 });
     return res.status(200).json(estudiantes.map((e) => e.toJSON()));
   } catch (error) {
-    return res.status(500).json({ error: 'Error al listar estudiantes', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al listar estudiantes');
   }
 };
 
@@ -28,7 +29,7 @@ exports.obtenerEstudiantePorCodigo = async (req, res) => {
     }
     return res.status(200).json(estudiante.toJSON());
   } catch (error) {
-    return res.status(400).json({ error: 'Error al buscar estudiante', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al buscar estudiante');
   }
 };
 
@@ -36,10 +37,11 @@ exports.obtenerEstudiantePorCodigo = async (req, res) => {
  
 exports.crearEstudiante = async (req, res) => {
   try {
-    const nuevo = await Estudiante.create(req.body);
+    const { codigo, nombre, carrera, email, usuarioId } = req.body;
+    const nuevo = await Estudiante.create({ codigo, nombre, carrera, email, usuarioId });
     return res.status(201).json(nuevo.toJSON());
   } catch (error) {
-    return res.status(400).json({ error: 'Error al crear estudiante', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al crear estudiante');
   }
 };
 
@@ -67,7 +69,7 @@ exports.modificarEstudiante = async (req, res) => {
     }
     return res.status(200).json(actualizado.toJSON());
   } catch (error) {
-    return res.status(400).json({ error: 'Error al actualizar estudiante', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al actualizar estudiante');
   }
 };
 
@@ -93,6 +95,6 @@ exports.eliminarEstudiante = async (req, res) => {
       id: estudiante._id
     });
   } catch (error) {
-    return res.status(400).json({ error: 'Error al eliminar estudiante', mensaje: error.message });
+    return responderError(res, error, 400, 'Error al eliminar estudiante');
   }
 };
