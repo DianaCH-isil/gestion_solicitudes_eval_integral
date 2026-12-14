@@ -10,6 +10,7 @@ import {
 import { handleError } from "@/src/utils/errorHandler";
 import Navbar from "@/src/components/Navbar";
 import { useAuth } from "@/src/context/AuthContext";
+import Link from "next/link";
 
 const DEMO_CORREO = process.env.NEXT_PUBLIC_DEMO_CORREO || "admin@isil.pe";
 const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "";
@@ -191,7 +192,17 @@ export default function SolicitudesClient({
       <main className="min-h-screen bg-slate-50 text-slate-900">
         <div className="mx-auto max-w-6xl px-4 py-8">
           <header className="mb-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-bold">Listado de solicitudes</h1>
+            {usuario?.rol === "estudiante" && (
+            <Link
+            href="/solicitudes/nueva"
+            className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+    >
+      Nueva solicitud
+    </Link>
+  )}
+</div>
           </header>
 
           {error && (
