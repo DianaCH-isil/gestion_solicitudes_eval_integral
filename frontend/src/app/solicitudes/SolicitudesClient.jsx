@@ -5,9 +5,12 @@ import {
   listarSolicitudes,
   login,
   obtenerSolicitud,
+  actualizarEstadoSolicitud,
 } from "@/src/services/api";
 import { handleError } from "@/src/utils/errorHandler";
 import Navbar from "@/src/components/Navbar";
+import { useAuth } from "@/src/context/AuthContext";
+import Link from "next/link";
 
 const DEMO_CORREO = process.env.NEXT_PUBLIC_DEMO_CORREO || "admin@isil.pe";
 const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "";
@@ -23,7 +26,15 @@ export default function SolicitudesClient({
   solicitudesIniciales = [],
   errorInicial = null,
 }) {
+    const { usuario } = useAuth();
+
+    const puedeCambiarEstado =
+    usuario?.rol === "administrador" ||
+    usuario?.rol === "personal";
+
   const [solicitudes, setSolicitudes] = useState(solicitudesIniciales);
+  const [actualizandoId, setActualizandoId] = useState(null);
+  const [mensajeEstado, setMensajeEstado] = useState("");
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(errorInicial);
   const [termino, setTermino] = useState("");
@@ -122,7 +133,43 @@ export default function SolicitudesClient({
   }
 };
 
-  const filtradas = useMemo(() => {
+  const cambiarEstado = async (solicitud, nuevoEstado) => {
+  const solicitudId = solicitud._id || solicitud.id;
+
+  setActualizandoId(solicitudId);
+  setMensajeEstado("");
+  setError(null);
+
+  try {
+    await actualizarEstadoSolicitud(solicitudId, nuevoEstado);
+
+    setSolicitudes((actuales) =>
+      actuales.map((s) =>
+        (s._id || s.id) === solicitudId
+          ? { ...s, estado: nuevoEstado }
+          : s
+      )
+    );
+
+    setDetalle((actual) =>
+      actual && (actual._id || actual.id) === solicitudId
+        ? { ...actual, estado: nuevoEstado }
+        : actual
+    );
+
+    setMensajeEstado("Estado actualizado correctamente.");
+  } catch (err) {
+    const info = handleError(err, {
+      endpoint: `/api/solicitudes/${solicitudId}/estado`,
+      method: "PATCH",
+    });
+    setError(info);
+  } finally {
+    setActualizandoId(null);
+  }
+};
+
+    const filtradas = useMemo(() => {
     const term = busqueda.trim().toLowerCase();
     if (!term) return solicitudes;
     return solicitudes.filter((s) =>
@@ -145,7 +192,17 @@ export default function SolicitudesClient({
       <main className="min-h-screen bg-slate-50 text-slate-900">
         <div className="mx-auto max-w-6xl px-4 py-8">
           <header className="mb-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-bold">Listado de solicitudes</h1>
+            {usuario?.rol === "estudiante" && (
+            <Link
+            href="/solicitudes/nueva"
+            className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+    >
+      Nueva solicitud
+    </Link>
+  )}
+</div>
           </header>
 
           {error && (
@@ -157,6 +214,12 @@ export default function SolicitudesClient({
               {error.detalles && (
                 <p className="mt-1 text-xs">Detalle: {error.detalles}</p>
               )}
+            </div>
+          )}
+
+          {mensajeEstado && (
+            <div className="mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">
+              {mensajeEstado}
             </div>
           )}
 
@@ -223,14 +286,31 @@ export default function SolicitudesClient({
                       </td>
                       <td className="px-4 py-2 text-slate-600">{s.fechaRadicacion}</td>
                       <td className="px-4 py-2">
-                        <span
-                          className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${
-                            ESTILO_ESTADO[s.estado] ||
-                            "border-slate-200 bg-slate-50 text-slate-700"
-                          }`}
-                        >
-                          {s.estado}
-                        </span>
+                        {puedeCambiarEstado ? (
+                          <select
+                            value={s.estado}
+                            onChange={(e) => cambiarEstado(s, e.target.value)}
+                            disabled={actualizandoId === (s._id || s.id)}
+                            className={`rounded-full border px-2 py-1 text-xs font-medium ${
+                              ESTILO_ESTADO[s.estado] ||
+                              "border-slate-200 bg-slate-50 text-slate-700"
+                            }`}
+                          >
+                            <option value="Pendiente">Pendiente</option>
+                            <option value="En Revisión">En Revisión</option>
+                            <option value="Aprobada">Aprobada</option>
+                            <option value="Rechazada">Rechazada</option>
+                          </select>
+                        ) : (
+                          <span
+                            className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${
+                              ESTILO_ESTADO[s.estado] ||
+                              "border-slate-200 bg-slate-50 text-slate-700"
+                            }`}
+                          >
+                            {s.estado}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-2 text-right">
                         <button
