@@ -1,6 +1,3 @@
-
-```javascript
-
 const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:3000';
 const backend = new URL(backendUrl);
 if (!['http:', 'https:'].includes(backend.protocol) || backend.username || backend.password || backend.pathname !== '/' || backend.search || backend.hash) {
@@ -28,5 +25,3 @@ const nextConfig = {
   },
 };
 export default nextConfig;
-
-```
