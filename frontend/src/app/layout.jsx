@@ -3,9 +3,8 @@ import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { AuthProvider } from "../context/AuthContext";
 
-// El middleware genera un nonce distinto en cada petición.
-// El renderizado dinámico permite que Next.js lo aplique
-// a los scripts del HTML generado.
+// El CSP utiliza un nonce distinto en cada petición.
+// Evita que Next.js genere HTML estático sin ese nonce.
 export const dynamic = "force-dynamic";
 
 const geistSans = Geist({
