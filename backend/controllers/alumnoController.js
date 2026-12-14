@@ -1,3 +1,4 @@
+const { responderError } = require('../utils/errores');
 const Usuario = require('../models/usuario');
 const Estudiante = require('../models/estudiante');
 const { validationResult } = require('express-validator');
@@ -75,9 +76,6 @@ exports.crearAlumnoConUsuario = async (req, res) => {
       estudiante: nuevoEstudiante ? nuevoEstudiante.toJSON() : null
     });
   } catch (error) {
-    return res.status(500).json({
-      error: 'Error al crear usuario',
-      mensaje: error.message
-    });
+    return responderError(res, error, 500, 'Error al crear usuario');
   }
 };

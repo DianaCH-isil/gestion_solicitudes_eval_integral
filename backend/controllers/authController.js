@@ -1,3 +1,4 @@
+const { responderError } = require('../utils/errores');
 const jwt = require('jsonwebtoken');
 const { validationResult } = require('express-validator');
 const Usuario = require('../models/usuario');
@@ -60,7 +61,7 @@ exports.registrar = async (req, res) => {
       usuario: nuevoUsuario.toJSON()
     });
   } catch (error) {
-    return res.status(500).json({ error: 'Error al registrar', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al registrar');
   }
 };
 
@@ -78,7 +79,7 @@ exports.login = async (req, res) => {
     if (!usuario) {
       return res.status(401).json({
         error: 'Credenciales inválidas',
-        mensaje: 'No existe un usuario con ese correo.'
+        mensaje: 'Correo o contraseña incorrectos.'
       });
     }
 
@@ -86,7 +87,7 @@ exports.login = async (req, res) => {
     if (!ok) {
       return res.status(401).json({
         error: 'Credenciales inválidas',
-        mensaje: 'La contraseña es incorrecta.'
+        mensaje: 'Correo o contraseña incorrectos.'
       });
     }
 
@@ -105,7 +106,7 @@ exports.login = async (req, res) => {
       csrfToken
     });
   } catch (error) {
-    return res.status(500).json({ error: 'Error al iniciar sesión', mensaje: error.message });
+    return responderError(res, error, 500, 'Error al iniciar sesión');
   }
 };
 

@@ -9,16 +9,17 @@ const {
 } = require('../controllers/estudianteController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
 const { verificarCsrf } = require('../middlewares/csrf');
+const v = require('../middlewares/validaciones');
 
 router.use(verificarToken, verificarRol('administrador'));
 router.use(verificarCsrf);
 
 router.get('/', listarEstudiantes);
-router.get('/:codigo', obtenerEstudiantePorCodigo);
+router.get('/:codigo', v.buscarEstudiante, obtenerEstudiantePorCodigo);
 
-router.post('/', crearEstudiante);
-router.put('/:id', modificarEstudiante);
-router.delete('/:id', eliminarEstudiante);
+router.post('/', v.crearEstudiante, crearEstudiante);
+router.put('/:id', v.modificarEstudiante, modificarEstudiante);
+router.delete('/:id', v.idEstudiante, eliminarEstudiante);
 
 module.exports = router;
 
