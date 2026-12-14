@@ -1,199 +1,171 @@
-require('dotenv').config({ quiet: true });
-
-const express = require('express');
-const cors = require('cors');
-const helmet = require('helmet');
-const morgan = require('morgan');
-const cookieParser = require('cookie-parser');
-
-const { connectDB, disconnectDB, baseDeDatosConectada } = require('./config/database');
-const { sembrar } = require('./seed/seedData');
-
-const authRoutes = require('./routes/authRoutes');
-const usuarioRoutes = require('./routes/usuarioRoutes');
-const estudianteRoutes = require('./routes/estudianteRoutes');
-const solicitudRoutes = require('./routes/solicitudRoutes');
-//const metricasRoutes = require('./routes/metricasRoutes');
-const alumnoRoutes = require('./routes/alumnoRoutes');
+import "dotenv/config";
+import express from "express";
+import helmet from "helmet";
+import cors from "cors";
+import cookieParser from "cookie-parser";
 
 const app = express();
+const PORT = Number(process.env.PORT) || 3000;
+const NODE_ENV = process.env.NODE_ENV || "development";
+const IS_PRODUCTION = NODE_ENV === "production";
 
-/* ===================== CORS ===================================== */
-// Orígenes permitidos: localhost para desarrollo y la URL del frontend
-// desplegado (Vercel) configurada en FRONTEND_URL / CORS_ORIGINS.
-function obtenerOrigenesPermitidos() {
-  const porDefecto = [
-    'http://localhost:3000',
-    'http://localhost:3001',
-    'http://127.0.0.1:3000',
-    'http://127.0.0.1:3001'
-  ];
+const serverLogger = {
+  info(message, meta = {}) {
+    if (!IS_PRODUCTION) {
+      console.info(`[INFO] ${new Date().toISOString()} - ${message}`, meta);
+    }
+  },
+  warn(message, meta = {}) {
+    console.warn(`[WARN] ${new Date().toISOString()} - ${message}`, meta);
+  },
+  error(message, meta = {}) {
+    console.error(`[ERROR] ${new Date().toISOString()} - ${message}`, meta);
+  },
+};
 
-  const configurados = [process.env.FRONTEND_URL, process.env.CORS_ORIGINS]
-    .filter(Boolean)
-    .join(',')
-    .split(',')
-    .map((origen) => origen.trim().replace(/\/$/, ''))
-    .filter(Boolean);
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  process.env.CORS_ORIGIN,
+  "http://localhost:3000",
+  "http://localhost:3001",
+]
+  .filter(Boolean)
+  .map((origin) => origin.trim().replace(/\/+$/, ""));
 
-  return [...new Set([...porDefecto, ...configurados])];
+app.disable("x-powered-by");
+
+if (IS_PRODUCTION) {
+  app.set("trust proxy", 1);
 }
 
-const origenesPermitidos = obtenerOrigenesPermitidos();
-const permitirCualquierOrigen = origenesPermitidos.includes('*');
-
 app.use(
-  cors({
-    origin(origen, callback) {
-      // Sin cabecera Origin: Postman, curl o llamadas entre servidores.
-      if (!origen || permitirCualquierOrigen) {
-        return callback(null, true);
-      }
-
-      const origenNormalizado = origen.replace(/\/$/, '');
-      if (origenesPermitidos.includes(origenNormalizado)) {
-        return callback(null, true);
-      }
-
-      const error = new Error(`Origen no permitido por CORS: ${origenNormalizado}`);
-      error.status = 403;
-      return callback(error);
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token']
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
 
-/* ===================== Middlewares ============================== */
-app.disable('x-powered-by');
-app.set('trust proxy', 1); // Render está detrás de un proxy inverso.
-app.use(helmet());
-app.use(express.json({ limit: '100kb' }));
-app.use(cookieParser());
-app.use(morgan('dev'));
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Permite peticiones server-to-server o herramientas sin cabecera Origin (ej. healthchecks)
+      if (!origin) {
+        return callback(null, true);
+      }
 
-/* ===================== Health check ============================= */
-app.get('/api/health', (_req, res) => {
-  const conectada = baseDeDatosConectada();
+      const cleanOrigin = origin.trim().replace(/\/+$/, "");
+      if (allowedOrigins.includes(cleanOrigin)) {
+        return callback(null, true);
+      }
 
-  res.status(conectada ? 200 : 503).json({
-    estado: conectada ? 'OK' : 'DEGRADADO',
-    servicio: 'API REST - Gestión de Solicitudes Académicas ISIL',
-    version: '1.0.0',
-    baseDeDatos: conectada ? 'conectada' : 'desconectada',
-    entorno: process.env.NODE_ENV || 'development',
-    uptimeSegundos: Math.round(process.uptime()),
-    timestamp: new Date().toISOString()
-  });
-});
-
-/* ===================== Rutas REST =============================== */
-app.use('/api/auth', authRoutes);
-app.use('/api/usuarios', usuarioRoutes);
-app.use('/api/estudiantes', estudianteRoutes);
-app.use('/api/solicitudes', solicitudRoutes);
-//app.use('/api/metricas', metricasRoutes);
-app.use('/api/admin/alumnos', alumnoRoutes);
-
-/* ===================== 404 ====================================== */
-app.use((req, res) => {
-  res.status(404).json({
-    error: 'Ruta no encontrada',
-    mensaje: `No existe el endpoint ${req.method} ${req.originalUrl}`
-  });
-});
-
-/* ===================== Manejo de errores ======================== */
-app.use((error, _req, res, _next) => {
-  if (error?.status === 403) {
-    return res.status(403).json({
-      error: 'Origen no permitido',
-      mensaje: 'El dominio que realiza la petición no está autorizado por CORS.'
-    });
-  }
-
-  const status = Number(error?.status || error?.statusCode) || 500;
-  if (status >= 500) {
-    console.error('Error no controlado:', error);
-  }
-
-  return res.status(status).json({
-    error: status >= 500 ? 'Error interno del servidor' : 'Solicitud inválida'
-  });
-});
-
-/* ===================== Arranque ================================= */
-async function iniciarServidor() {
-  try {
-    await connectDB();
-
-    if (process.env.SEED_DB === 'true') {
-      console.log('SEED_DB=true: cargando datos iniciales...');
-      await sembrar();
-    } else {
-      console.log('Seed omitido (SEED_DB no es "true").');
-    }
-
-    const PORT = Number(process.env.PORT) || 3000;
-    const HOST = process.env.HOST || '0.0.0.0';
-
-    const servidor = app.listen(PORT, HOST, () => {
-      console.log('================================================================');
-      console.log('🚀 API REST de Solicitudes Académicas ISIL ejecutándose');
-      console.log(`📡 Escuchando en http://${HOST}:${PORT}`);
-      console.log(`🌐 Orígenes CORS permitidos: ${origenesPermitidos.join(', ')}`);
-      console.log('📋 Endpoints principales:');
-      console.log('   - GET    /api/health');
-      console.log('   - POST   /api/auth/register');
-      console.log('   - POST   /api/auth/login');
-      console.log('   - GET    /api/auth/me                 (JWT)');
-      console.log('   - GET    /api/solicitudes             (JWT admin/personal)');
-      console.log('   - GET    /api/solicitudes/mias        (JWT estudiante)');
-      console.log('   - POST   /api/solicitudes             (JWT)');
-      console.log('   - PATCH  /api/solicitudes/:id/estado  (JWT admin/personal)');
-      console.log('   - GET    /api/estudiantes             (JWT admin)');
-      console.log('   - GET    /api/usuarios                (JWT admin)');
-      console.log('   - POST   /api/admin/alumnos           (JWT admin)');
-      console.log('================================================================');
-    });
-
-    // Render envía SIGTERM al reiniciar o detener el servicio.
-    let cerrando = false;
-    const cerrarServidor = async (senal) => {
-      if (cerrando) return;
-      cerrando = true;
-      console.log(`\n${senal} recibido: cerrando servidor...`);
-
-      servidor.close(async () => {
-        try {
-          await disconnectDB();
-          console.log('Conexión con MongoDB cerrada. Proceso finalizado.');
-          process.exit(0);
-        } catch (error) {
-          console.error('Error al cerrar MongoDB:', error.message);
-          process.exit(1);
-        }
+      serverLogger.warn("Origen bloqueado por política CORS", {
+        origin: cleanOrigin,
       });
 
-      setTimeout(() => {
-        console.error('Cierre forzado después de 10 segundos.');
-        process.exit(1);
-      }, 10000).unref();
-    };
+      const corsError = new Error("Origen no permitido por política CORS");
+      corsError.status = 403;
+      corsError.isCorsError = true;
+      return callback(corsError);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+  })
+);
 
-    process.on('SIGTERM', () => cerrarServidor('SIGTERM'));
-    process.on('SIGINT', () => cerrarServidor('SIGINT'));
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use(cookieParser());
 
-    return servidor;
-  } catch (error) {
-    console.error('Error al iniciar el servidor:', error);
-    process.exit(1);
+// Healthcheck para Render y monitoreo
+app.get("/api/health", (req, res) => {
+  return res.status(200).json({
+    estado: "OK",
+    service: "backend",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// ============================================================================
+// RUTAS DEL PROYECTO (conecta aquí los routers de tu equipo si aún no están)
+// Ejemplo:
+// app.use("/api/auth", authRoutes);
+// app.use("/api/solicitudes", solicitudesRoutes);
+// ============================================================================
+
+// Ruta 404 para endpoints inexistentes
+app.use((req, res) => {
+  serverLogger.warn("Ruta no encontrada", {
+    method: req.method,
+    path: req.originalUrl,
+  });
+  return res.status(404).json({
+    ok: false,
+    message: "Recurso no encontrado.",
+  });
+});
+
+// Manejador global de errores: registra detalle en logs internos y responde mensaje genérico
+app.use((err, req, res, next) => {
+  const statusCode =
+    Number(err?.status || err?.statusCode) >= 400 &&
+    Number(err?.status || err?.statusCode) < 600
+      ? Number(err.status || err.statusCode)
+      : 500;
+
+  serverLogger.error("Error capturado en middleware global", {
+    method: req.method,
+    path: req.originalUrl,
+    statusCode,
+    errorName: err?.name || "Error",
+    errorMessage: err?.message || "Sin detalle",
+  });
+
+  if (res.headersSent) {
+    return next(err);
   }
-}
 
-if (require.main === module) {
-  iniciarServidor();
-}
+  if (err?.isCorsError) {
+    return res.status(403).json({
+      ok: false,
+      message: "Acceso denegado por política de origen (CORS).",
+    });
+  }
 
-module.exports = { app, iniciarServidor };
+  if (statusCode === 400) {
+    return res.status(400).json({
+      ok: false,
+      message: "La solicitud contiene datos inválidos o mal formados.",
+    });
+  }
+
+  if (statusCode === 401) {
+    return res.status(401).json({
+      ok: false,
+      message: "Autenticación requerida o sesión inválida.",
+    });
+  }
+
+  if (statusCode === 403) {
+    return res.status(403).json({
+      ok: false,
+      message: "No tienes permisos para realizar esta acción.",
+    });
+  }
+
+  return res.status(statusCode).json({
+    ok: false,
+    message:
+      statusCode >= 500
+        ? "Error interno del servidor."
+        : "No se pudo completar la solicitud.",
+  });
+});
+
+app.listen(PORT, () => {
+  serverLogger.info(`Servidor Express escuchando en el puerto ${PORT}`, {
+    env: NODE_ENV,
+    allowedOrigins,
+  });
+});
+
+export default app;
