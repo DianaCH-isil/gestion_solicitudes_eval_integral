@@ -1,3 +1,5 @@
+```javascript
+
 import {
   ApiError,
   ERROR_TYPES,
@@ -8,11 +10,12 @@ import {
 } from "../utils/errorHandler";
 import { logger } from "../utils/logger";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "";
+export const API_BASE_URL = "";
 
+const timeoutConfigurado = Number(process.env.NEXT_PUBLIC_API_TIMEOUT_MS);
 export const DEFAULT_TIMEOUT_MS =
-  Number(process.env.NEXT_PUBLIC_API_TIMEOUT_MS) || 30000;
+  Number.isFinite(timeoutConfigurado) && timeoutConfigurado > 0
+    ? timeoutConfigurado : 60000;
 
 const MAX_LOG_ENTRIES = 60;
 
@@ -138,7 +141,7 @@ export async function apiRequest(endpoint, options = {}) {
       durationMs: Date.now() - startedAt,
       ok: false,
       type: apiError.type,
-      message: apiError.message,
+      message: "Petición fallida",
     };
     registerLog(entry);
     logger.warn("Error de red o tiempo de espera en petición API", {
@@ -170,7 +173,7 @@ export async function apiRequest(endpoint, options = {}) {
       durationMs,
       ok: false,
       type: apiError.type,
-      message: apiError.message,
+      message: "Petición fallida",
     });
     if (response.status >= 500) {
       logger.error("Respuesta de error del servidor en API", {
@@ -350,7 +353,7 @@ export function simularErrorServidor() {
     durationMs: 0,
     ok: false,
     type: apiError.type,
-    message: apiError.message,
+    message: "Petición fallida",
   });
   logger.error("Simulación controlada de error 500 ejecutada", {
     endpoint: "/api/solicitudes",
@@ -382,3 +385,13 @@ export const api = {
 };
 
 export default api;
+
+// Mantener el import de la página existente sin reintroducir login demo.
+// Roberto debe sustituir la consulta SSR sin sesión por su implementación autenticada.
+export function listarSolicitudesSinToken() {
+  return apiRequest('/api/solicitudes', {
+    validate: (data) => assertArray(data, 'solicitudes'),
+  });
+}
+
+```
