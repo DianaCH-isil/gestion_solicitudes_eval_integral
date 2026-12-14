@@ -1,5 +1,3 @@
-```javascript
-
 /** Aaron: logs sin credenciales, cuerpos de petición ni mensajes internos. */
 const isProduction = process.env.NODE_ENV === 'production';
 const monitoringEnabled = process.env.NEXT_PUBLIC_ENABLE_MONITORING !== 'false';
@@ -26,5 +24,3 @@ export function flushApiLogs(entries = []) {
 }
 export const logger = { info, warn, error, flushApiLogs };
 export default logger;
-
-```
