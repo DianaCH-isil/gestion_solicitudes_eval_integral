@@ -1,5 +1,3 @@
-```javascript
-
 require('dotenv').config({ quiet: true });
 
 const express = require('express');
@@ -228,5 +226,3 @@ if (require.main === module) {
 }
 
 module.exports = { app, iniciarServidor };
-
-```
