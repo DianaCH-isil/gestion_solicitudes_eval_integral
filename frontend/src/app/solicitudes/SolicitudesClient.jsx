@@ -5,6 +5,7 @@ import {
   listarSolicitudes,
   obtenerSolicitud,
   actualizarEstadoSolicitud,
+  listarMisSolicitudes,
 } from "@/src/services/api";
 import { handleError } from "@/src/utils/errorHandler";
 import { logger } from "@/src/utils/logger";
@@ -19,21 +20,19 @@ const ESTILO_ESTADO = {
   Rechazada: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
-export default function SolicitudesClient({
-  solicitudesIniciales = [],
-  errorInicial = null,
-}) {
+export default function SolicitudesClient() {
     const { usuario } = useAuth();
 
     const puedeCambiarEstado =
     usuario?.rol === "administrador" ||
     usuario?.rol === "personal";
+    const esEstudiante = usuario?.rol === "estudiante";
 
-  const [solicitudes, setSolicitudes] = useState(solicitudesIniciales);
+  const [solicitudes, setSolicitudes] = useState([]);
   const [actualizandoId, setActualizandoId] = useState(null);
   const [mensajeEstado, setMensajeEstado] = useState("");
   const [cargando, setCargando] = useState(false);
-  const [error, setError] = useState(errorInicial);
+  const [error, setError] = useState(null);
   const [termino, setTermino] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [detalle, setDetalle] = useState(null);
@@ -43,7 +42,7 @@ export default function SolicitudesClient({
     setCargando(true);
     setError(null);
     try {
-      const data = await listarSolicitudes();
+      const data = esEstudiante ? await listarMisSolicitudes() : await listarSolicitudes();
       setSolicitudes(data);
     } catch (err) {
       const info = handleError(err, {
@@ -59,13 +58,14 @@ export default function SolicitudesClient({
     } finally {
       setCargando(false);
     }
-  }, []);
+  }, [esEstudiante]);
 
+  // Carga inicial: la vista solo se monta con una sesión activa
+  // (ProtectedRoute), así que basta con disparar la consulta al entrar.
   useEffect(() => {
-    if (errorInicial) {
-      cargarSolicitudes();
-    }
-  }, [errorInicial, cargarSolicitudes]);
+    if (!usuario) return;
+    cargarSolicitudes();
+  }, [usuario, cargarSolicitudes]);
 
   const buscar = async () => {
     setBusqueda(termino);
@@ -102,42 +102,42 @@ export default function SolicitudesClient({
   };
 
   const cambiarEstado = async (solicitud, nuevoEstado) => {
-  const solicitudId = solicitud._id || solicitud.id;
+    const solicitudId = solicitud._id || solicitud.id;
 
-  setActualizandoId(solicitudId);
-  setMensajeEstado("");
-  setError(null);
+    setActualizandoId(solicitudId);
+    setMensajeEstado("");
+    setError(null);
 
-  try {
-    await actualizarEstadoSolicitud(solicitudId, nuevoEstado);
+    try {
+      await actualizarEstadoSolicitud(solicitudId, nuevoEstado);
 
-    setSolicitudes((actuales) =>
-      actuales.map((s) =>
-        (s._id || s.id) === solicitudId
-          ? { ...s, estado: nuevoEstado }
-          : s
-      )
-    );
+      setSolicitudes((actuales) =>
+        actuales.map((s) =>
+          (s._id || s.id) === solicitudId
+            ? { ...s, estado: nuevoEstado }
+            : s
+        )
+      );
 
-    setDetalle((actual) =>
-      actual && (actual._id || actual.id) === solicitudId
-        ? { ...actual, estado: nuevoEstado }
-        : actual
-    );
+      setDetalle((actual) =>
+        actual && (actual._id || actual.id) === solicitudId
+          ? { ...actual, estado: nuevoEstado }
+          : actual
+      );
 
-    setMensajeEstado("Estado actualizado correctamente.");
-  } catch (err) {
-    const info = handleError(err, {
-      endpoint: `/api/solicitudes/${solicitudId}/estado`,
-      method: "PATCH",
-    });
-    setError(info);
-  } finally {
-    setActualizandoId(null);
-  }
-};
+      setMensajeEstado("Estado actualizado correctamente.");
+    } catch (err) {
+      const info = handleError(err, {
+        endpoint: `/api/solicitudes/${solicitudId}/estado`,
+        method: "PATCH",
+      });
+      setError(info);
+    } finally {
+      setActualizandoId(null);
+    }
+  };
 
-    const filtradas = useMemo(() => {
+  const filtradas = useMemo(() => {
     const term = busqueda.trim().toLowerCase();
     if (!term) return solicitudes;
     return solicitudes.filter((s) =>
@@ -192,7 +192,7 @@ export default function SolicitudesClient({
           )}
 
           <section className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4">
-            <div className="min-w-[200px] flex-1">
+            <div className="min-w-50 flex-1">
               <label className="mb-1 block text-xs font-medium text-slate-600">
                 Búsqueda
               </label>
