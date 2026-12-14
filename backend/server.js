@@ -4,7 +4,6 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const cookieParser = require('cookie-parser');
 
 const { connectDB, disconnectDB, baseDeDatosConectada } = require('./config/database');
 const { sembrar } = require('./seed/seedData');
@@ -17,36 +16,52 @@ const solicitudRoutes = require('./routes/solicitudRoutes');
 const alumnoRoutes = require('./routes/alumnoRoutes');
 
 const app = express();
+const esProduccion = process.env.NODE_ENV === 'production';
+
+const logger = {
+  info(mensaje, meta = {}) {
+    if (!esProduccion) {
+      console.info(`[INFO] ${new Date().toISOString()} - ${mensaje}`, meta);
+    }
+  },
+  warn(mensaje, meta = {}) {
+    console.warn(`[WARN] ${new Date().toISOString()} - ${mensaje}`, meta);
+  },
+  error(mensaje, meta = {}) {
+    console.error(`[ERROR] ${new Date().toISOString()} - ${mensaje}`, meta);
+  }
+};
 
 /* ===================== CORS ===================================== */
-// Orígenes permitidos: localhost para desarrollo y la URL del frontend
+// Orígenes permitidos: localhost en desarrollo y la URL del frontend
 // desplegado (Vercel) configurada en FRONTEND_URL / CORS_ORIGINS.
 function obtenerOrigenesPermitidos() {
-  const porDefecto = [
-    'http://localhost:3000',
-    'http://localhost:3001',
-    'http://127.0.0.1:3000',
-    'http://127.0.0.1:3001'
-  ];
+  const porDefecto = esProduccion
+    ? []
+    : [
+        'http://localhost:3000',
+        'http://localhost:3001',
+        'http://127.0.0.1:3000',
+        'http://127.0.0.1:3001'
+      ];
 
   const configurados = [process.env.FRONTEND_URL, process.env.CORS_ORIGINS]
     .filter(Boolean)
     .join(',')
     .split(',')
     .map((origen) => origen.trim().replace(/\/$/, ''))
-    .filter(Boolean);
+    .filter((origen) => origen && origen !== '*');
 
   return [...new Set([...porDefecto, ...configurados])];
 }
 
 const origenesPermitidos = obtenerOrigenesPermitidos();
-const permitirCualquierOrigen = origenesPermitidos.includes('*');
 
 app.use(
   cors({
     origin(origen, callback) {
       // Sin cabecera Origin: Postman, curl o llamadas entre servidores.
-      if (!origen || permitirCualquierOrigen) {
+      if (!origen) {
         return callback(null, true);
       }
 
@@ -55,6 +70,7 @@ app.use(
         return callback(null, true);
       }
 
+      logger.warn('Origen bloqueado por CORS', { origen: origenNormalizado });
       const error = new Error(`Origen no permitido por CORS: ${origenNormalizado}`);
       error.status = 403;
       return callback(error);
@@ -70,8 +86,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1); // Render está detrás de un proxy inverso.
 app.use(helmet());
 app.use(express.json({ limit: '100kb' }));
-app.use(cookieParser());
-app.use(morgan('dev'));
+app.use(morgan(esProduccion ? 'combined' : 'dev'));
 
 /* ===================== Health check ============================= */
 app.get('/api/health', (_req, res) => {
@@ -115,7 +130,10 @@ app.use((error, _req, res, _next) => {
 
   const status = Number(error?.status || error?.statusCode) || 500;
   if (status >= 500) {
-    console.error('Error no controlado:', error);
+    logger.error('Error no controlado en servidor', {
+      status,
+      nombre: error?.name || 'Error'
+    });
   }
 
   return res.status(status).json({
@@ -129,10 +147,10 @@ async function iniciarServidor() {
     await connectDB();
 
     if (process.env.SEED_DB === 'true') {
-      console.log('SEED_DB=true: cargando datos iniciales...');
+      logger.info('SEED_DB=true: cargando datos iniciales...');
       await sembrar();
     } else {
-      console.log('Seed omitido (SEED_DB no es "true").');
+      logger.info('Seed omitido (SEED_DB no es "true").');
     }
 
     const PORT = Number(process.env.PORT) || 3000;
@@ -163,21 +181,21 @@ async function iniciarServidor() {
     const cerrarServidor = async (senal) => {
       if (cerrando) return;
       cerrando = true;
-      console.log(`\n${senal} recibido: cerrando servidor...`);
+      logger.warn(`${senal} recibido: cerrando servidor...`);
 
       servidor.close(async () => {
         try {
           await disconnectDB();
-          console.log('Conexión con MongoDB cerrada. Proceso finalizado.');
+          logger.info('Conexión con MongoDB cerrada. Proceso finalizado.');
           process.exit(0);
-        } catch (error) {
-          console.error('Error al cerrar MongoDB:', error.message);
+        } catch (err) {
+          logger.error('Error al cerrar MongoDB', { nombre: err?.name || 'Error' });
           process.exit(1);
         }
       });
 
       setTimeout(() => {
-        console.error('Cierre forzado después de 10 segundos.');
+        logger.error('Cierre forzado después de 10 segundos.');
         process.exit(1);
       }, 10000).unref();
     };
@@ -187,7 +205,9 @@ async function iniciarServidor() {
 
     return servidor;
   } catch (error) {
-    console.error('Error al iniciar el servidor:', error);
+    logger.error('Error al iniciar el servidor', {
+      nombre: error?.name || 'Error'
+    });
     process.exit(1);
   }
 }
