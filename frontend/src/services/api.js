@@ -1,5 +1,3 @@
-```javascript
-
 import {
   ApiError,
   ERROR_TYPES,
@@ -393,5 +391,3 @@ export function listarSolicitudesSinToken() {
     validate: (data) => assertArray(data, 'solicitudes'),
   });
 }
-
-```
