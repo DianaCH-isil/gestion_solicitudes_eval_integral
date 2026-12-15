@@ -75,10 +75,14 @@ export default function LoginPage() {
             className="mt-6 space-y-4 rounded-lg border border-slate-200 bg-white p-4"
           >
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">
+              <label
+                htmlFor="login-correo"
+                className="mb-1 block text-xs font-medium text-slate-600"
+              >
                 Correo
               </label>
               <input
+                id="login-correo"
                 type="email"
                 value={correo}
                 onChange={(e) => setCorreo(e.target.value)}
@@ -89,10 +93,14 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">
+              <label
+                htmlFor="login-password"
+                className="mb-1 block text-xs font-medium text-slate-600"
+              >
                 Contraseña
               </label>
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
