@@ -3,9 +3,13 @@
 **Institución:** ISIL
 **Asignatura:** Programación Web II (Código 30690 · Período Académico 202620)
 **Evaluación:** Evaluación Integral
+
 **Repositorio GitHub:** https://github.com/DianaCH-isil/gestion_solicitudes_eval_integral
+
 **Frontend en Vercel:** https://gestion-solicitudes-eval-integral-f.vercel.app/
+
 **Backend en Render:** https://gestion-solicitudes-eval-integral-backend.onrender.com
+
 **Video público de YouTube:** [PEGAR AQUÍ EL ENLACE]
 
 ## 1. Integrantes y participación
