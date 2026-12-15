@@ -132,4 +132,4 @@ Cada integrante dejó sus capturas y reportes en su carpeta `evidencias/integran
 
 ## 8. Video público de exposición
 
-**Video público de YouTube:** [PEGAR AQUÍ EL ENLACE]
+**Video público de YouTube:** https://youtu.be/8F3XjG0s1cY
